@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Auto Report & Slide Generator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Puter.js: free LLM API, no keys needed -->
+  <script src="https://js.puter.com/v2/"></script> <!-- [web:73][web:84] -->
+
+  <!-- PptxGenJS: generate PowerPoint in browser -->
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script> <!-- [web:76][web:79] -->
+
+  <!-- html2pdf.js: HTML -> PDF in browser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script> <!-- [web:81] -->
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #0b1020;
+      color: #f5f5f5;
+    }
+    header {
+      padding: 1.5rem;
+      text-align: center;
+      background: #151b33;
+      border-bottom: 1px solid #252c4a;
+    }
+    header h1 {
+      margin: 0 0 0.5rem 0;
+      font-size: 1.75rem;
+    }
+    header p {
+      margin: 0;
+      font-size: 0.95rem;
+      color: #c0c4d8;
+    }
+    main {
+      max-width: 960px;
+      margin: 1.5rem auto 2rem auto;
+      padding: 1rem 1.25rem 2rem 1.25rem;
+      background: #151b33;
+      border-radius: 8px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+    }
+    h2 {
+      margin-top: 0;
+      border-bottom: 1px solid #252c4a;
+      padding-bottom: 0.5rem;
+      font-size: 1.25rem;
+    }
+    label {
+      display: block;
+      margin-top: 0.75rem;
+      font-size: 0.95rem;
+    }
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      margin-top: 0.35rem;
+      padding: 0.5rem 0.6rem;
+      border-radius: 4px;
+      border: 1px solid #303857;
+      background: #111629;
+      color: #f5f5f5;
+      box-sizing: border-box;
+      font-size: 0.95rem;
+    }
+    textarea {
+      min-height: 70px;
+      resize: vertical;
+    }
+    .small-hint {
+      font-size: 0.78rem;
+      color: #9ca3c7;
+      margin-top: 0.2rem;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .col-half {
+      flex: 1 1 280px;
+    }
+    .btn-bar {
+      margin-top: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    button {
+      cursor: pointer;
+      border-radius: 4px;
+      border: none;
+      padding: 0.6rem 1.1rem;
+      font-size: 0.95rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    button.primary {
+      background: #3b82f6;
+      color: white;
+    }
+    button.secondary {
+      background: #1f2937;
+      color: #e5e7eb;
+      border: 1px solid #374151;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    #status {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      color: #e5e7eb;
+      white-space: pre-line;
+      background: #111629;
+      padding: 0.75rem;
+      border-radius: 4px;
+      border: 1px solid #252c4a;
+      min-height: 2.2rem;
+    }
+    #downloads {
+      margin-top: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    #reportPreview {
+      margin-top: 1.5rem;
+      padding: 1rem;
+      background: #0b1020;
+      border-radius: 6px;
+      border: 1px solid #252c4a;
+      max-height: 360px;
+      overflow: auto;
+      font-size: 0.9rem;
+    }
+    #reportPreview h3 {
+      margin-top: 0;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: #9ca3c7;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 640px) {
+      main {
+        margin: 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Auto Report & Slide Generator</h1>
+  <p>Turn project basics into a report, slide deck, and speaking script in one click. No spreadsheets. No logins. No API keys.</p>
+</header>
+
+<main>
+  <section>
+    <h2>Step 1 – Tell us about your project</h2>
+    <div class="row">
+      <div class="col-half">
+        <label>
+          Project name
+          <input type="text" id="projectName" placeholder="Example: 50 MW Liquid-Cooled Data Center" />
+        </label>
+      </div>
+      <div class="col-half">
+        <label>
+          Industry / project type
+          <select id="projectType">
+            <option value="Data center / high-density compute">Data center / high-density compute</option>
+            <option value="Commercial building">Commercial building</option>
+            <option value="Industrial / manufacturing">Industrial / manufacturing</option>
+            <option value="Crypto mining / BTC">Crypto mining / BTC</option>
+            <option value="IT / software">IT / software</option>
+            <option value="Other">Other / general project</option>
+          </select>
+          <div class="small-hint">This only affects wording, not your numbers.</div>
+        </label>
+      </div>
+    </div>
+
+    <label>
+      Location
+      <input type="text" id="location" placeholder="City, region, or country" />
+    </label>
+
+    <label>
+      Short description
+      <textarea id="description" placeholder="In one or two sentences, describe what this project is about."></textarea>
+    </label>
+
+    <div class="row">
+      <div class="col-half">
+        <label>
+          Size / capacity
+          <input type="text" id="size" placeholder="Example: 50 MW IT load, or 200,000 SF" />
+          <div class="small-hint">You can add your own units here.</div>
+        </label>
+      </div>
+      <div class="col-half">
+        <label>
+          Budget (rough)
+          <input type="text" id="budget" placeholder="Example: 800M USD, or 10–15M per MW" />
+          <div class="small-hint">A rough number is enough. You can use ranges.</div>
+        </label>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-half">
+        <label>
+          Timeline
+          <input type="text" id="timeline" placeholder="Example: 2026–2028, 30-month build" />
+        </label>
+      </div>
+      <div class="col-half">
+        <label>
+          Risk appetite
+          <select id="risk">
+            <option value="Low">Low – prioritize predictability</option>
+            <option value="Medium" selected>Medium – balance cost and speed</option>
+            <option value="High">High – aggressive schedule or cost targets</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <label>
+      Output style
+      <select id="style">
+        <option value="Hybrid" selected>Hybrid: executive summary + technical details</option>
+        <option value="Executive">Executive only: high-level and concise</option>
+        <option value="Technical">Technical only: detailed and expert-focused</option>
+      </select>
+      <div class="small-hint">You can regenerate later with a different style if needed.</div>
+    </label>
+
+    <div class="btn-bar">
+      <button id="btnSample" class="secondary" type="button">Fill with sample project</button>
+      <button id="btnGenerate" class="primary" type="button">Generate report, slides & script</button>
+    </div>
+
+    <div id="status">Ready. Fill in the fields above and click “Generate”.</div>
+
+    <div id="downloads">
+      <!-- Buttons appear here after generation -->
+    </div>
+  </section>
+
+  <section>
+    <h2>Preview (for the PDF report)</h2>
+    <div id="reportPreview">
+      <p>Your report preview will appear here after generation.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Open-source, static, key-free demo. Generated documents are based only on information you enter.
+</footer>
+
+<script>
+  const btnSample = document.getElementById('btnSample');
+  const btnGenerate = document.getElementById('btnGenerate');
+  const statusEl = document.getElementById('status');
+  const downloadsEl = document.getElementById('downloads');
+  const reportPreviewEl = document.getElementById('reportPreview');
+
+  function setStatus(text) {
+    statusEl.textContent = text;
+  }
+
+  function getFormData() {
+    return {
+      name: document.getElementById('projectName').value.trim(),
+      type: document.getElementById('projectType').value,
+      location: document.getElementById('location').value.trim(),
+      description: document.getElementById('description').value.trim(),
+      size: document.getElementById('size').value.trim(),
+      budget: document.getElementById('budget').value.trim(),
+      timeline: document.getElementById('timeline').value.trim(),
+      risk: document.getElementById('risk').value,
+      style: document.getElementById('style').value
+    };
+  }
+
+  function validateForm(data) {
+    if (!data.name) return "Please enter a project name.";
+    if (!data.description) return "Please enter a short description.";
+    if (!data.size) return "Please enter a size or capacity.";
+    if (!data.budget) return "Please enter a rough budget.";
+    return null;
+  }
+
+  function fillSample() {
+    document.getElementById('projectName').value = "50 MW Liquid-Cooled Data Center, Phase 1";
+    document.getElementById('projectType').value = "Data center / high-density compute";
+    document.getElementById('location').value = "Houston, Texas, USA";
+    document.getElementById('description').value =
+      "Greenfield 50 MW liquid-cooled data center optimized for AI and high-density compute workloads, built in two 25 MW phases.";
+    document.getElementById('size').value = "50 MW IT load, ~180,000 SF total area";
+    document.getElementById('budget').value = "Approx. 800M USD total (about 16M per MW)";
+    document.getElementById('timeline').value = "2026–2029, multi-phase delivery";
+    document.getElementById('risk').value = "Medium";
+    document.getElementById('style').value = "Hybrid";
+    setStatus("Sample project loaded. Click “Generate” to see the outputs.");
+  }
+
+  btnSample.addEventListener('click', fillSample);
+
+  async function generate() {
+    downloadsEl.innerHTML = "";
+    reportPreviewEl.innerHTML = "<p>Working on your report…</p>";
+
+    const data = getFormData();
+    const error = validateForm(data);
+    if (error) {
+      setStatus(error);
+      reportPreviewEl.innerHTML = "<p>" + error + "</p>";
+      return;
+    }
+
+    btnGenerate.disabled = true;
+    setStatus("Step 1 of 3 – understanding your project…");
+
+    // Fallback basic text in case AI call fails
+    const fallbackExecSummary =
+      `This project, "${data.name}", is a ${data.type.toLowerCase()} located in ${data.location || "an unspecified location"}. ` +
+      `It is planned at a scale of ${data.size} with a rough budget of ${data.budget}. ` +
+      `The planned timeline is ${data.timeline || "to be confirmed"}, with a risk appetite described as ${data.risk.toLowerCase()}.`;
+
+    let aiReportBody = "";
+    let aiScript = "";
+
+    const basePrompt = `
+You are a professional project analyst and technical writer.
+
+User project details:
+- Project name: ${data.name}
+- Industry / type: ${data.type}
+- Location: ${data.location || "Not specified"}
+- Description: ${data.description}
+- Size / capacity: ${data.size}
+- Budget: ${data.budget}
+- Timeline: ${data.timeline || "Not specified"}
+- Risk appetite: ${data.risk}
+- Desired style: ${data.style}
+
+Task:
+1) Write an executive summary in clear language.
+2) Write technical or detailed notes appropriate for the project type (but do not invent precise costs beyond what is provided).
+3) Keep all numbers exactly as given. Do not change or “improve” them.
+4) Structure the answer with markdown-style headings: "Executive Summary", "Project Overview", "Key Metrics", "Risks and Considerations", "Next Steps".
+For "${data.style}" style:
+- "Executive": prioritize brevity and high-level insight.
+- "Technical": focus more on detailed explanation and technical context.
+- "Hybrid": provide a clear executive summary first, then more technical detail below.
+
+Respond with plain text (markdown OK).`;
+
+    const scriptPrompt = `
+You are a presenter preparing to talk through the project below to a mixed audience.
+Project details:
+- Name: ${data.name}
+- Type: ${data.type}
+- Location: ${data.location || "Not specified"}
+- Size: ${data.size}
+- Budget: ${data.budget}
+- Timeline: ${data.timeline || "Not specified"}
+- Risk appetite: ${data.risk}
+- Description: ${data.description}
+
+Write a short speaking script that someone could read aloud while presenting a few slides.
+Use simple, conversational language.
+Length: about 400-600 words.
+Do not invent new numbers; repeat only the ones provided.
+`;
+
+    try {
+      setStatus("Step 2 of 3 – drafting the report text with AI… (this may take a few seconds)");
+
+      // Use Puter.js to call a small LLM model (example: gpt-5.4-nano or default) [web:84]
+      const reportResponse = await puter.ai.chat(basePrompt, { model: "gpt-5.4-nano" });
+      aiReportBody = reportResponse && reportResponse.trim()
+        ? reportResponse.trim()
+        : "";
+
+      setStatus("Step 2 of 3 – drafting the speaking script…");
+      const scriptResponse = await puter.ai.chat(scriptPrompt, { model: "gpt-5.4-nano" });
+      aiScript = scriptResponse && scriptResponse.trim()
+        ? scriptResponse.trim()
+        : "";
+
+    } catch (e) {
+      console.error(e);
+      setStatus("AI helper not available. Generating a standard template based on your inputs.");
+      aiReportBody = "";
+      aiScript = "";
+    }
+
+    // Build report HTML
+    const execSummary = aiReportBody || fallbackExecSummary;
+    const metricsHtml = `
+      <ul>
+        <li><strong>Industry / type:</strong> ${data.type}</li>
+        <li><strong>Location:</strong> ${data.location || "Not specified"}</li>
+        <li><strong>Size / capacity:</strong> ${data.size}</li>
+        <li><strong>Budget:</strong> ${data.budget}</li>
+        <li><strong>Timeline:</strong> ${data.timeline || "Not specified"}</li>
+        <li><strong>Risk appetite:</strong> ${data.risk}</li>
+      </ul>
+    `;
+
+    const reportHtml = `
+      <h3>${data.name}</h3>
+      <p><em>${data.type} – ${data.location || "Location not specified"}</em></p>
+      <h4>Overview</h4>
+      <p>${data.description}</p>
+      <h4>Key Metrics</h4>
+      ${metricsHtml}
+      <h4>Narrative</h4>
+      <pre style="white-space: pre-wrap; font-family: inherit;">${execSummary}</pre>
+    `;
+
+    reportPreviewEl.innerHTML = reportHtml;
+
+    // Prepare text for script (fallback if AI failed)
+    const scriptText = aiScript || (
+      "Speaking script for project \"" + data.name + "\"\n\n" +
+      "Today I’ll walk you through a brief overview of this project.\n\n" +
+      "First, the basics:\n" +
+      "- Type: " + data.type + "\n" +
+      "- Location: " + (data.location || "Not specified") + "\n" +
+      "- Size: " + data.size + "\n" +
+      "- Budget: " + data.budget + "\n" +
+      "- Timeline: " + (data.timeline || "Not specified") + "\n" +
+      "- Risk appetite: " + data.risk + "\n\n" +
+      "Then, I’ll discuss the goals, constraints, and next steps in more detail."
+    );
+
+    buildDownloadButtons(data, reportHtml, scriptText);
+    setStatus("Step 3 of 3 – done. Download your files below.");
+    btnGenerate.disabled = false;
+  }
+
+  function buildDownloadButtons(data, reportHtml, scriptText) {
+    downloadsEl.innerHTML = "";
+
+    const btnPdf = document.createElement('button');
+    btnPdf.textContent = "Download PDF report";
+    btnPdf.className = "secondary";
+    btnPdf.type = "button";
+    btnPdf.addEventListener('click', () => downloadPdf(data, reportHtml));
+
+    const btnPpt = document.createElement('button');
+    btnPpt.textContent = "Download PowerPoint (.pptx)";
+    btnPpt.className = "secondary";
+    btnPpt.type = "button";
+    btnPpt.addEventListener('click', () => downloadPpt(data, reportHtml));
+
+    const btnScript = document.createElement('button');
+    btnScript.textContent = "Download script (.txt)";
+    btnScript.className = "secondary";
+    btnScript.type = "button";
+    btnScript.addEventListener('click', () => downloadScript(data, scriptText));
+
+    downloadsEl.appendChild(btnPdf);
+    downloadsEl.appendChild(btnPpt);
+    downloadsEl.appendChild(btnScript);
+  }
+
+  function downloadPdf(data, reportHtml) {
+    const temp = document.createElement('div');
+    temp.innerHTML = `
+      <h2>${data.name}</h2>
+      <p><strong>Project type:</strong> ${data.type}</p>
+      <p><strong>Location:</strong> ${data.location || "Not specified"}</p>
+      <hr />
+      ${reportHtml}
+    `;
+    const opt = {
+      margin:       10,
+      filename:     (data.name || "project-report").replace(/[^\w\d]+/g, "_") + "_report.pdf",
+      image:        { type: 'jpeg', quality: 0.98 },
+      html2canvas:  { scale: 2 },
+      jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    html2pdf().from(temp).set(opt).save();
+  }
+
+  function downloadPpt(data, reportHtml) {
+    const pres = new PptxGenJS();
+
+    // Slide 1: Title
+    let slide1 = pres.addSlide();
+    slide1.addText(data.name || "Project Overview", { x: 0.5, y: 0.5, fontSize: 24, bold: true });
+    slide1.addText(data.type, { x: 0.5, y: 1.2, fontSize: 16 });
+    slide1.addText(data.location || "", { x: 0.5, y: 1.7, fontSize: 14 });
+
+    // Slide 2: Key metrics
+    let slide2 = pres.addSlide();
+    slide2.addText("Key Metrics", { x: 0.5, y: 0.5, fontSize: 20, bold: true });
+    const bullets = [
+      "Size / capacity: " + data.size,
+      "Budget: " + data.budget,
+      "Timeline: " + (data.timeline || "Not specified"),
+      "Risk appetite: " + data.risk
+    ];
+    slide2.addText(bullets, { x: 0.7, y: 1.1, fontSize: 14, bullet: true });
+
+    // Slide 3: Overview
+    let slide3 = pres.addSlide();
+    slide3.addText("Project Overview", { x: 0.5, y: 0.5, fontSize: 20, bold: true });
+    slide3.addText(data.description || "", {
+      x: 0.5,
+      y: 1.1,
+      fontSize: 14,
+      wrap: true,
+      w: 8.5,
+      h: 3.5
+    });
+
+    // Slide 4: Notes / narrative (shortened)
+    let slide4 = pres.addSlide();
+    slide4.addText("Narrative (summary)", { x: 0.5, y: 0.5, fontSize: 20, bold: true });
+    const plainNarr = reportHtml
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 800) + "…";
+    slide4.addText(plainNarr, { x: 0.5, y: 1.1, fontSize: 12, wrap: true, w: 8.5, h: 4.0 });
+
+    const fileName = (data.name || "project-slides").replace(/[^\w\d]+/g, "_") + "_slides.pptx";
+    pres.writeFile({ fileName });
+  }
+
+  function downloadScript(data, scriptText) {
+    const blob = new Blob([scriptText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (data.name || "project-script").replace(/[^\w\d]+/g, "_") + "_script.txt";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  btnGenerate.addEventListener('click', generate);
+</script>
+</body>
+</html>
